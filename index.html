@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Buy Hub</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; max-width: 400px; }
+    .prod { display: flex; justify-content: space-between; margin-bottom: 8px; }
+    button { cursor: pointer; padding: 4px 8px; }
+  </style>
+</head>
+<body>
+
+  <!-- Auth Section -->
+  <button onclick="alert('Google Sign In placeholder')">Google Login</button>
+  <p id="userStatus">Status: Guest</p>
+
+  <!-- Products List -->
+  <h3>Products</h3>
+  <div class="prod">
+    <span>Demo Item ($10.00)</span>
+    <button onclick="addToCart('p_demo', 'Demo Item', 10.00)">Add</button>
+  </div>
+  <div class="prod">
+    <span>Real Item ($25.00)</span>
+    <button onclick="addToCart('p_real', 'Real Item', 25.00)">Add</button>
+  </div>
+
+  <!-- Cart Section -->
+  <div style="border-top: 1px solid #ccc; margin-top: 20px;">
+    <h3>Cart</h3>
+    <ul id="cartList"></ul>
+    <p><strong>Total: $<span id="cartTotal">0.00</span></strong></p>
+    
+    <button onclick="checkout('demo')">Demo Pay</button>
+    <button onclick="checkout('real')" style="background:#6772e5; color:white;">Stripe/Wallets</button>
+  </div>
+
+  <script>
+    let cart = [];
+
+    function addToCart(id, name, price) {
+      let item = cart.find(x => x.id === id);
+      if (item) {
+        item.qty++;
+      } else {
+        cart.push({ id, name, price, qty: 1 });
+      }
+      updateCartUI();
+    }
+
+    function updateCartUI() {
+      let list = document.getElementById('cartList');
+      let totalEl = document.getElementById('cartTotal');
+      let total = 0;
+      
+      list.innerHTML = '';
+      cart.forEach(item => {
+        total += item.price * item.qty;
+        list.innerHTML += `<li>${item.name} x${item.qty} - $${(item.price * item.qty).toFixed(2)}</li>`;
+      });
+      totalEl.innerText = total.toFixed(2);
+    }
+
+    function checkout(mode) {
+      if (!cart.length) return alert('Cart empty');
+      
+      if (mode === 'demo') {
+        alert('Demo Success! Clearing cart.');
+        cart = [];
+        updateCartUI();
+      } else {
+        // Send this clean payload to your server for Stripe
+        let payload = cart.map(x => ({ id: x.id, qty: x.qty }));
+        alert('Stripe Backend Payload:\n' + JSON.stringify(payload));
+      }
+    }
+  </script>
+
+</body>
+</html>
