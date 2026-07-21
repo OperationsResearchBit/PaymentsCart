@@ -1,81 +1,153 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Buy Hub</title>
-  <style>
-    body { font-family: sans-serif; padding: 20px; max-width: 400px; }
-    .prod { display: flex; justify-content: space-between; margin-bottom: 8px; }
-    button { cursor: pointer; padding: 4px 8px; }
-  </style>
-</head>
-<body>
-
-  <!-- Auth Section -->
-  <button onclick="alert('Google Sign In placeholder')">Google Login</button>
-  <p id="userStatus">Status: Guest</p>
-
-  <!-- Products List -->
-  <h3>Products</h3>
-  <div class="prod">
-    <span>Demo Item ($10.00)</span>
-    <button onclick="addToCart('p_demo', 'Demo Item', 10.00)">Add</button>
+<!-- START BUY HUB WIDGET -->
+<div id="buy-hub-widget" style="font-family: sans-serif; max-width: 400px; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background: #fff;">
+  
+  <!-- Auth & Account State -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <h3 style="margin: 0;">Buy Hub</h3>
+    <button id="authBtn" onclick="toggleAuth()" style="cursor: pointer; padding: 4px 8px;">Login with Google</button>
   </div>
-  <div class="prod">
-    <span>Real Item ($25.00)</span>
-    <button onclick="addToCart('p_real', 'Real Item', 25.00)">Add</button>
+  <p id="userProfileStatus" style="font-size: 13px; color: #555; margin-bottom: 15px;">Status: Guest (Sign in to view library)</p>
+
+  <!-- User Digital Library (Visible when signed in) -->
+  <div id="librarySection" style="display: none; background: #f9f9f9; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
+    <h4 style="margin: 0 0 8px 0;">My Digital Assets</h4>
+    <ul id="libraryList" style="font-size: 13px; padding-left: 20px; margin: 0;"></ul>
   </div>
 
-  <!-- Cart Section -->
-  <div style="border-top: 1px solid #ccc; margin-top: 20px;">
-    <h3>Cart</h3>
-    <ul id="cartList"></ul>
-    <p><strong>Total: $<span id="cartTotal">0.00</span></strong></p>
+  <!-- Store Catalog -->
+  <h4>Store Catalog</h4>
+  <div style="display: flex; flex-direction: column; gap: 8px;">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span>🎮 RPG Game ($10.00)</span>
+      <button onclick="widgetAddToCart('game_rpg', 'RPG Game', 10.00, 'game')">Add</button>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span>📱 Productivity App ($25.00)</span>
+      <button onclick="widgetAddToCart('app_prod', 'Productivity App', 25.00, 'app')">Add</button>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span>🧩 Dark Mode Addon ($2.00)</span>
+      <button onclick="widgetAddToCart('addon_dark', 'Dark Mode Addon', 2.00, 'addon')">Add</button>
+    </div>
+  </div>
+
+  <!-- Shopping Cart -->
+  <div style="border-top: 1px solid #eee; margin-top: 15px; padding-top: 10px;">
+    <h4 style="margin: 5px 0;">Shopping Cart</h4>
+    <ul id="widgetCartList" style="padding-left: 20px; font-size: 14px;"></ul>
+    <p style="margin: 10px 0;"><strong>Total: $<span id="widgetTotal">0.00</span></strong></p>
     
-    <button onclick="checkout('demo')">Demo Pay</button>
-    <button onclick="checkout('real')" style="background:#6772e5; color:white;">Stripe/Wallets</button>
+    <div style="display: flex; gap: 8px;">
+      <button onclick="widgetCheckout('demo')" style="flex: 1; cursor: pointer;">Demo Pay</button>
+      <button onclick="widgetCheckout('real')" style="flex: 1; background: #6772e5; color: white; border: none; border-radius: 4px; cursor: pointer;">Stripe / Pay</button>
+    </div>
   </div>
 
+  <!-- Widget Logic (Scoped to prevent global page conflicts) -->
   <script>
-    let cart = [];
+    // Mock user database record
+    let currentUser = null; 
+    let widgetCart = [];
 
-    function addToCart(id, name, price) {
-      let item = cart.find(x => x.id === id);
+    // Simulated cloud data for when a user signs in
+    const mockUserData = {
+      uid: "google_12345",
+      name: "Alex",
+      library: {
+        games: [{ id: "game_rpg", progress: "Level 14 Saved", customizations: {} }],
+        apps: [{ id: "app_prod", settings: { theme: "default" } }],
+        addons: []
+      }
+    };
+
+    function toggleAuth() {
+      const btn = document.getElementById('authBtn');
+      const status = document.getElementById('userProfileStatus');
+      const libSection = document.getElementById('librarySection');
+
+      if (!currentUser) {
+        currentUser = mockUserData;
+        btn.innerText = "Logout";
+        status.innerText = `Logged in as: ${currentUser.name}`;
+        libSection.style.display = "block";
+        renderLibrary();
+      } else {
+        currentUser = null;
+        btn.innerText = "Login with Google";
+        status.innerText = "Status: Guest (Sign in to view library)";
+        libSection.style.display = "none";
+      }
+    }
+
+    function renderLibrary() {
+      const list = document.getElementById('libraryList');
+      list.innerHTML = '';
+      if (!currentUser) return;
+
+      // Render games with progress metadata
+      currentUser.library.games.forEach(g => {
+        list.innerHTML += `<li>🕹️ ${g.id} (${g.progress})</li>`;
+      });
+      // Render apps with customization metadata
+      currentUser.library.apps.forEach(a => {
+        list.innerHTML += `<li>📱 ${a.id} (Theme: ${a.settings.theme})</li>`;
+      });
+      // Render addons
+      currentUser.library.addons.forEach(ad => {
+        list.innerHTML += `<li>🧩 Addon: ${ad.id}</li>`;
+      });
+    }
+
+    function widgetAddToCart(id, name, price, type) {
+      let item = widgetCart.find(x => x.id === id);
       if (item) {
         item.qty++;
       } else {
-        cart.push({ id, name, price, qty: 1 });
+        widgetCart.push({ id, name, price, type, qty: 1 });
       }
-      updateCartUI();
+      updateWidgetCartUI();
     }
 
-    function updateCartUI() {
-      let list = document.getElementById('cartList');
-      let totalEl = document.getElementById('cartTotal');
+    function updateWidgetCartUI() {
+      const list = document.getElementById('widgetCartList');
+      const totalEl = document.getElementById('widgetTotal');
       let total = 0;
       
       list.innerHTML = '';
-      cart.forEach(item => {
+      widgetCart.forEach(item => {
         total += item.price * item.qty;
         list.innerHTML += `<li>${item.name} x${item.qty} - $${(item.price * item.qty).toFixed(2)}</li>`;
       });
       totalEl.innerText = total.toFixed(2);
     }
 
-    function checkout(mode) {
-      if (!cart.length) return alert('Cart empty');
+    function widgetCheckout(mode) {
+      if (!widgetCart.length) return alert('Cart is empty');
       
       if (mode === 'demo') {
-        alert('Demo Success! Clearing cart.');
-        cart = [];
-        updateCartUI();
+        alert('Demo Success!');
+        // If logged in, fulfill items locally into their active profile data structure
+        if (currentUser) {
+          widgetCart.forEach(item => {
+            if (item.type === 'game') currentUser.library.games.push({ id: item.id, progress: "New Character", customizations: {} });
+            if (item.type === 'app') currentUser.library.apps.push({ id: item.id, settings: { theme: "default" } });
+            if (item.type === 'addon') currentUser.library.addons.push({ id: item.id });
+          });
+          renderLibrary();
+        } else {
+          alert('Note: Items bought as Guest. Sign in next time to save them to your account structure!');
+        }
+        widgetCart = [];
+        updateWidgetCartUI();
       } else {
-        // Send this clean payload to your server for Stripe
-        let payload = cart.map(x => ({ id: x.id, qty: x.qty }));
-        alert('Stripe Backend Payload:\n' + JSON.stringify(payload));
+        // Strip data down to essential tokens for backend sync
+        let checkoutPayload = {
+          userId: currentUser ? currentUser.uid : "guest",
+          items: widgetCart.map(x => ({ id: x.id, qty: x.qty, type: x.type }))
+        };
+        alert('Stripe Backend Payload with Account mapping:\n' + JSON.stringify(checkoutPayload, null, 2));
       }
     }
   </script>
-
-</body>
-</html>
+</div>
+<!-- END BUY HUB WIDGET -->
