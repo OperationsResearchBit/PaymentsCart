@@ -1,82 +1,99 @@
 <!-- START BUY HUB WIDGET -->
-<div id="buy-hub-widget" style="font-family: sans-serif; max-width: 400px; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background: #fff;">
+<div id="buy-hub-widget" style="font-family: sans-serif; max-width: 420px; padding: 20px; border: 1px solid #ddd; border-radius: 8px; background: #fff;">
   
-  <!-- Auth & Account State -->
-  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-    <h3 style="margin: 0;">Buy Hub</h3>
-    <button id="authBtn" onclick="toggleAuth()" style="cursor: pointer; padding: 4px 8px;">Login with Google</button>
-  </div>
-  <p id="userProfileStatus" style="font-size: 13px; color: #555; margin-bottom: 15px;">Status: Guest (Sign in to view library)</p>
-
-  <!-- User Digital Library (Visible when signed in) -->
-  <div id="librarySection" style="display: none; background: #f9f9f9; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
-    <h4 style="margin: 0 0 8px 0;">My Digital Assets</h4>
-    <ul id="libraryList" style="font-size: 13px; padding-left: 20px; margin: 0;"></ul>
+  <!-- ROW 1: Authentication (Side-by-Side) -->
+  <div id="authRow" style="display: flex; gap: 8px; margin-bottom: 15px;">
+    <button onclick="simulateLogin('Google')" style="flex: 1; cursor: pointer; padding: 8px; background: #fff; border: 1px solid #ccc; border-radius: 4px; font-weight: bold;">Login with Google</button>
+    <button onclick="simulateLogin('Email')" style="flex: 1; cursor: pointer; padding: 8px; background: #fff; border: 1px solid #ccc; border-radius: 4px; font-weight: bold;">Login with Email</button>
   </div>
 
-  <!-- Store Catalog -->
-  <h4>Store Catalog</h4>
-  <div style="display: flex; flex-direction: column; gap: 8px;">
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-      <span>🎮 RPG Game ($10.00)</span>
-      <button onclick="widgetAddToCart('game_rpg', 'RPG Game', 10.00, 'game')">Add</button>
-    </div>
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-      <span>📱 Productivity App ($25.00)</span>
-      <button onclick="widgetAddToCart('app_prod', 'Productivity App', 25.00, 'app')">Add</button>
-    </div>
-    <div style="display: flex; justify-content: space-between; align-items: center;">
-      <span>🧩 Dark Mode Addon ($2.00)</span>
-      <button onclick="widgetAddToCart('addon_dark', 'Dark Mode Addon', 2.00, 'addon')">Add</button>
-    </div>
+  <!-- Logout State (Hidden by default) -->
+  <div id="logoutRow" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+    <span id="userProfileStatus" style="font-size: 13px; color: #555; font-weight: bold;"></span>
+    <button onclick="simulateLogout()" style="cursor: pointer; padding: 4px 8px; background: #f44336; color: white; border: none; border-radius: 4px;">Logout</button>
   </div>
 
-  <!-- Shopping Cart -->
-  <div style="border-top: 1px solid #eee; margin-top: 15px; padding-top: 10px;">
-    <h4 style="margin: 5px 0;">Shopping Cart</h4>
-    <ul id="widgetCartList" style="padding-left: 20px; font-size: 14px;"></ul>
-    <p style="margin: 10px 0;"><strong>Total: $<span id="widgetTotal">0.00</span></strong></p>
+  <!-- Main Store & Cart Interface (Locked behind Auth Visibility) -->
+  <div id="authenticatedContent" style="display: none;">
     
-    <div style="display: flex; gap: 8px;">
-      <button onclick="widgetCheckout('demo')" style="flex: 1; cursor: pointer;">Demo Pay</button>
-      <button onclick="widgetCheckout('real')" style="flex: 1; background: #6772e5; color: white; border: none; border-radius: 4px; cursor: pointer;">Stripe / Pay</button>
+    <!-- User Digital Library -->
+    <div id="librarySection" style="background: #f9f9f9; padding: 10px; border-radius: 4px; margin-bottom: 15px;">
+      <h4 style="margin: 0 0 8px 0;">My Digital Assets</h4>
+      <ul id="libraryList" style="font-size: 13px; padding-left: 20px; margin: 0;"></ul>
     </div>
-  </div>
 
-  <!-- Widget Logic (Scoped to prevent global page conflicts) -->
+    <!-- Store Catalog -->
+    <h4>Store Catalog</h4>
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span>🎮 RPG Game ($10.00)</span>
+        <button onclick="widgetAddToCart('game_rpg', 'RPG Game', 10.00, 'game')">Add</button>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span>📱 Productivity App ($25.00)</span>
+        <button onclick="widgetAddToCart('app_prod', 'Productivity App', 25.00, 'app')">Add</button>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span>🧩 Dark Mode Addon ($2.00)</span>
+        <button onclick="widgetAddToCart('addon_dark', 'Dark Mode Addon', 2.00, 'addon')">Add</button>
+      </div>
+    </div>
+
+    <!-- Shopping Cart Area -->
+    <div style="border-top: 1px solid #eee; margin-top: 15px; padding-top: 10px;">
+      <h4 style="margin: 5px 0;">Shopping Cart</h4>
+      <ul id="widgetCartList" style="padding-left: 20px; font-size: 14px;"></ul>
+      <p style="margin: 10px 0;"><strong>Total: $<span id="widgetTotal">0.00</span></strong></p>
+      
+      <!-- ROW 2: 3 Side-by-Side Payment Buttons -->
+      <div style="display: flex; gap: 6px;">
+        <button onclick="widgetCheckout('Google Pay')" style="flex: 1; cursor: pointer; padding: 8px 4px; background: #000; color: #fff; border: none; border-radius: 4px; font-size: 11px; font-weight: bold;">Pay with Google</button>
+        <button onclick="widgetCheckout('Apple Pay')" style="flex: 1; cursor: pointer; padding: 8px 4px; background: #000; color: #fff; border: none; border-radius: 4px; font-size: 11px; font-weight: bold;">Apple Pay</button>
+        <button onclick="widgetCheckout('Stripe/PayPal')" style="flex: 1; cursor: pointer; padding: 8px 4px; background: #6772e5; color: #fff; border: none; border-radius: 4px; font-size: 11px; font-weight: bold;">Stripe / PayPal</button>
+      </div>
+    </div>
+
+  </div>
+  
+  <p id="guestNotice" style="font-size: 13px; color: #777; text-align: center; margin-top: 10px;">Please log in above to unlock the store and your dashboard.</p>
+
+  <!-- Widget Logic -->
   <script>
-    // Mock user database record
     let currentUser = null; 
     let widgetCart = [];
 
-    // Simulated cloud data for when a user signs in
     const mockUserData = {
-      uid: "google_12345",
-      name: "Alex",
+      uid: "user_98765",
       library: {
-        games: [{ id: "game_rpg", progress: "Level 14 Saved", customizations: {} }],
-        apps: [{ id: "app_prod", settings: { theme: "default" } }],
+        games: [{ id: "game_rpg", progress: "Level 1 Saved" }],
+        apps: [{ id: "app_prod", settings: { theme: "light" } }],
         addons: []
       }
     };
 
-    function toggleAuth() {
-      const btn = document.getElementById('authBtn');
-      const status = document.getElementById('userProfileStatus');
-      const libSection = document.getElementById('librarySection');
+    function simulateLogin(type) {
+      currentUser = { ...mockUserData, method: type, name: type === 'Google' ? 'Alex (Google)' : 'User (Email)' };
+      
+      // Toggle Visibility UI
+      document.getElementById('authRow').style.display = 'none';
+      document.getElementById('guestNotice').style.display = 'none';
+      document.getElementById('logoutRow').style.display = 'flex';
+      document.getElementById('authenticatedContent').style.display = 'block';
+      
+      document.getElementById('userProfileStatus').innerText = `Logged in via ${type}`;
+      renderLibrary();
+    }
 
-      if (!currentUser) {
-        currentUser = mockUserData;
-        btn.innerText = "Logout";
-        status.innerText = `Logged in as: ${currentUser.name}`;
-        libSection.style.display = "block";
-        renderLibrary();
-      } else {
-        currentUser = null;
-        btn.innerText = "Login with Google";
-        status.innerText = "Status: Guest (Sign in to view library)";
-        libSection.style.display = "none";
-      }
+    function simulateLogout() {
+      currentUser = null;
+      widgetCart = [];
+      updateWidgetCartUI();
+      
+      // Reset Visibility UI
+      document.getElementById('authRow').style.display = 'flex';
+      document.getElementById('guestNotice').style.display = 'block';
+      document.getElementById('logoutRow').style.display = 'none';
+      document.getElementById('authenticatedContent').style.display = 'none';
     }
 
     function renderLibrary() {
@@ -84,27 +101,14 @@
       list.innerHTML = '';
       if (!currentUser) return;
 
-      // Render games with progress metadata
-      currentUser.library.games.forEach(g => {
-        list.innerHTML += `<li>🕹️ ${g.id} (${g.progress})</li>`;
-      });
-      // Render apps with customization metadata
-      currentUser.library.apps.forEach(a => {
-        list.innerHTML += `<li>📱 ${a.id} (Theme: ${a.settings.theme})</li>`;
-      });
-      // Render addons
-      currentUser.library.addons.forEach(ad => {
-        list.innerHTML += `<li>🧩 Addon: ${ad.id}</li>`;
-      });
+      currentUser.library.games.forEach(g => list.innerHTML += `<li>🕹️ ${g.id} (${g.progress})</li>`);
+      currentUser.library.apps.forEach(a => list.innerHTML += `<li>📱 ${a.id} (Theme: ${a.settings.theme})</li>`);
+      currentUser.library.addons.forEach(ad => list.innerHTML += `<li>🧩 Addon: ${ad.id}</li>`);
     }
 
     function widgetAddToCart(id, name, price, type) {
       let item = widgetCart.find(x => x.id === id);
-      if (item) {
-        item.qty++;
-      } else {
-        widgetCart.push({ id, name, price, type, qty: 1 });
-      }
+      if (item) { item.qty++; } else { widgetCart.push({ id, name, price, type, qty: 1 }); }
       updateWidgetCartUI();
     }
 
@@ -121,32 +125,28 @@
       totalEl.innerText = total.toFixed(2);
     }
 
-    function widgetCheckout(mode) {
+    function widgetCheckout(gateway) {
       if (!widgetCart.length) return alert('Cart is empty');
       
-      if (mode === 'demo') {
-        alert('Demo Success!');
-        // If logged in, fulfill items locally into their active profile data structure
-        if (currentUser) {
-          widgetCart.forEach(item => {
-            if (item.type === 'game') currentUser.library.games.push({ id: item.id, progress: "New Character", customizations: {} });
-            if (item.type === 'app') currentUser.library.apps.push({ id: item.id, settings: { theme: "default" } });
-            if (item.type === 'addon') currentUser.library.addons.push({ id: item.id });
-          });
-          renderLibrary();
-        } else {
-          alert('Note: Items bought as Guest. Sign in next time to save them to your account structure!');
-        }
-        widgetCart = [];
-        updateWidgetCartUI();
-      } else {
-        // Strip data down to essential tokens for backend sync
-        let checkoutPayload = {
-          userId: currentUser ? currentUser.uid : "guest",
-          items: widgetCart.map(x => ({ id: x.id, qty: x.qty, type: x.type }))
-        };
-        alert('Stripe Backend Payload with Account mapping:\n' + JSON.stringify(checkoutPayload, null, 2));
-      }
+      let payload = {
+        userId: currentUser.uid,
+        authMethod: currentUser.method,
+        paymentGatewayUsed: gateway,
+        items: widgetCart.map(x => ({ id: x.id, qty: x.qty, type: x.type }))
+      };
+
+      alert(`Processing ${gateway} Payment!\n\nPayload sent to backend:\n` + JSON.stringify(payload, null, 2));
+      
+      // Simulate backend fulfillment update
+      widgetCart.forEach(item => {
+        if (item.type === 'game') currentUser.library.games.push({ id: item.id, progress: "Level 1 Starter" });
+        if (item.type === 'app') currentUser.library.apps.push({ id: item.id, settings: { theme: "light" } });
+        if (item.type === 'addon') currentUser.library.addons.push({ id: item.id });
+      });
+      
+      widgetCart = [];
+      updateWidgetCartUI();
+      renderLibrary();
     }
   </script>
 </div>
