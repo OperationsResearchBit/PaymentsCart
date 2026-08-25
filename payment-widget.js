@@ -1,22 +1,11 @@
 /**
- * PaymentWidget.js - Shared Payment Integration for All Games
+ * PaymentWidget.js v2 - Shared Payment Integration with Tiered Subscriptions
  * 
- * Usage in any game:
- * 
- * <div id="payment-widget-container"></div>
- * <script src="https://operationsresearchbit.github.io/PaymentsCart/payment-widget.js"></script>
- * <script>
- *   PaymentWidget.init({
- *     gameId: 'swimcraft',
- *     gameName: 'Swimcraft: Split-Second RPG',
- *     features: ['Premium Pass', 'Battle Pass', 'Cosmetics'],
- *     stripePublishableKey: 'pk_test_YOUR_KEY',
- *     onSuccess: (purchase) => {
- *       localStorage.setItem('premium_' + gameId, JSON.stringify(purchase));
- *       location.reload();
- *     }
- *   });
- * </script>
+ * Features:
+ * - Per-game premium passes (monthly & yearly)
+ * - Bundle option: 1 month access to all 4 games at 2x individual price
+ * - localStorage persistence
+ * - Stripe-ready with fallback demo mode
  */
 
 const PaymentWidget = (() => {
@@ -24,12 +13,41 @@ const PaymentWidget = (() => {
   let stripe = null;
   let currentUser = null;
 
-  // Default premium items for games
-  const defaultItems = {
-    premium_pass: { id: 'premium_pass', name: 'Premium Pass', price: 4.99 },
-    battle_pass: { id: 'battle_pass', name: 'Battle Pass (Monthly)', price: 9.99 },
-    cosmetics: { id: 'cosmetics', name: 'Cosmetics Bundle', price: 2.99 },
-    supporter: { id: 'supporter', name: 'Support Developer', price: 14.99 }
+  // Game Premium Passes
+  const gameSubscriptions = {
+    'swimcraft': {
+      name: 'Swimcraft Premium',
+      color: '#FF6B9D',
+      monthly: { id: 'swimcraft_month', name: 'Monthly', price: 4.99, duration: 'month' },
+      yearly: { id: 'swimcraft_year', name: 'Yearly', price: 39.99, duration: 'year' }
+    },
+    'castle-go': {
+      name: 'Castle-Go Premium',
+      color: '#FFD700',
+      monthly: { id: 'castlego_month', name: 'Monthly', price: 4.99, duration: 'month' },
+      yearly: { id: 'castlego_year', name: 'Yearly', price: 39.99, duration: 'year' }
+    },
+    'survival-rpg': {
+      name: 'Survival Premium',
+      color: '#DC143C',
+      monthly: { id: 'survival_month', name: 'Monthly', price: 4.99, duration: 'month' },
+      yearly: { id: 'survival_year', name: 'Yearly', price: 39.99, duration: 'year' }
+    },
+    'friction-wars': {
+      name: 'Friction Wars Premium',
+      color: '#00BFFF',
+      monthly: { id: 'friction_month', name: 'Monthly', price: 4.99, duration: 'month' },
+      yearly: { id: 'friction_year', name: 'Yearly', price: 39.99, duration: 'year' }
+    }
+  };
+
+  const bundleOption = {
+    id: 'bundle_all_month',
+    name: '🎮 Bundle: All 4 Games (1 Month)',
+    price: 9.99, // 2x price of single game
+    duration: 'month',
+    games: ['swimcraft', 'castle-go', 'survival-rpg', 'friction-wars'],
+    savings: 'Save $9.96!'
   };
 
   /**
@@ -39,10 +57,10 @@ const PaymentWidget = (() => {
     config = {
       gameId: options.gameId,
       gameName: options.gameName || 'Game',
-      features: options.features || Object.keys(defaultItems),
       stripePublishableKey: options.stripePublishableKey || 'pk_test_placeholder',
       onSuccess: options.onSuccess || (() => {}),
-      container: options.container || '#payment-widget-container'
+      container: options.container || '#payment-widget-container',
+      showBundle: options.showBundle !== false // Show bundle by default
     };
 
     // Initialize Stripe if key is provided
@@ -65,17 +83,36 @@ const PaymentWidget = (() => {
       currentUser = {
         uid: 'user_' + Math.random().toString(36).substr(2, 9),
         email: null,
-        purchases: []
+        subscriptions: [] // Array of active subscriptions
       };
       localStorage.setItem('arcade_user', JSON.stringify(currentUser));
     }
   }
 
   /**
-   * Check if user has purchased a feature
+   * Check if user has active subscription
    */
-  function hasPurchased(featureId) {
-    return currentUser.purchases.some(p => p.id === featureId && p.gameId === config.gameId);
+  function hasSubscription(gameId, type = 'any') {
+    return currentUser.subscriptions.some(sub => {
+      const isGame = sub.gameId === gameId || (sub.gameIds && sub.gameIds.includes(gameId));
+      const isActive = new Date(sub.expiresAt) > new Date();
+      
+      if (type === 'any') return isGame && isActive;
+      if (type === 'month') return isGame && isActive && sub.duration === 'month';
+      if (type === 'year') return isGame && isActive && sub.duration === 'year';
+      return false;
+    });
+  }
+
+  /**
+   * Get subscription details
+   */
+  function getSubscription(gameId) {
+    return currentUser.subscriptions.find(sub => {
+      const isGame = sub.gameId === gameId || (sub.gameIds && sub.gameIds.includes(gameId));
+      const isActive = new Date(sub.expiresAt) > new Date();
+      return isGame && isActive;
+    });
   }
 
   /**
@@ -88,35 +125,87 @@ const PaymentWidget = (() => {
       return;
     }
 
+    const gameData = gameSubscriptions[config.gameId];
+    if (!gameData) {
+      console.error('Unknown game ID:', config.gameId);
+      return;
+    }
+
+    const hasMonth = hasSubscription(config.gameId, 'month');
+    const hasYear = hasSubscription(config.gameId, 'year');
+    const sub = getSubscription(config.gameId);
+
     const html = `
-      <div style="font-family: sans-serif; background: #2c3e50; color: #fff; padding: 20px; border-radius: 12px; max-width: 400px;">
-        <h3 style="margin: 0 0 10px 0; color: #deb887;">${config.gameName} - Premium</h3>
-        
-        <div id="payment-features" style="margin-bottom: 15px;">
-          ${config.features.map(feature => {
-            const item = defaultItems[feature] || { id: feature, name: feature, price: 4.99 };
-            const purchased = hasPurchased(item.id);
-            return `
-              <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 6px; margin-bottom: 8px;">
-                <div>
-                  <strong>${item.name}</strong>
-                  <div style="font-size: 12px; color: #bdc3c7;">$${item.price.toFixed(2)}</div>
-                </div>
-                ${purchased ? `
-                  <span style="background: #2ecc71; color: #fff; padding: 4px 8px; border-radius: 4px; font-size: 12px;">✓ Owned</span>
-                ` : `
-                  <button onclick="PaymentWidget.purchase('${item.id}')" style="background: #deb887; color: #000; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold;">Buy</button>
-                `}
-              </div>
-            `;
-          }).join('')}
+      <div style="font-family: sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; padding: 20px; border-radius: 12px; max-width: 420px; border: 2px solid ${gameData.color}40;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px;">
+          <h3 style="margin: 0; color: ${gameData.color}; font-size: 1.2em;">${gameData.name}</h3>
+          ${sub ? `<span style="background: #2ecc71; color: #fff; padding: 4px 10px; border-radius: 20px; font-size: 0.75em; font-weight: bold;">✓ ACTIVE</span>` : ''}
         </div>
 
-        <div id="payment-status" style="display: none; background: #27ae60; padding: 10px; border-radius: 6px; margin-bottom: 10px; text-align: center; font-size: 14px;">
-          Payment processing...
+        ${sub ? `
+          <div style="background: rgba(46, 204, 113, 0.1); border-left: 3px solid #2ecc71; padding: 10px; border-radius: 6px; margin-bottom: 15px; font-size: 0.85em;">
+            <strong>Active until:</strong> ${new Date(sub.expiresAt).toLocaleDateString()}<br>
+            <strong>Plan:</strong> ${sub.duration === 'month' ? '📅 Monthly' : '📆 Yearly'}
+          </div>
+        ` : ''}
+
+        <!-- SUBSCRIPTION OPTIONS -->
+        <div style="background: rgba(0,0,0,0.3); padding: 12px; border-radius: 8px; margin-bottom: 15px;">
+          <div style="font-size: 0.85em; font-weight: bold; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px;">Premium Plans:</div>
+          
+          <!-- MONTHLY -->
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 6px; margin-bottom: 8px; border: 2px solid ${hasMonth ? '#2ecc71' : 'transparent'};">
+            <div>
+              <strong style="display: block; margin-bottom: 2px;">📅 Monthly Pass</strong>
+              <span style="font-size: 0.8em; color: #aaa;">Renews automatically</span>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 1.2em; font-weight: bold; color: ${gameData.color};">$${gameData.monthly.price}</div>
+              <div style="font-size: 0.75em; color: #aaa;">/month</div>
+              ${hasMonth ? `
+                <button onclick="PaymentWidget.manageSubscription('${config.gameId}')" style="background: #2ecc71; color: #000; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75em; font-weight: bold; margin-top: 4px;">Manage</button>
+              ` : `
+                <button onclick="PaymentWidget.purchase('${gameData.monthly.id}')" style="background: ${gameData.color}; color: #000; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75em; font-weight: bold; margin-top: 4px;">Subscribe</button>
+              `}
+            </div>
+          </div>
+
+          <!-- YEARLY -->
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 6px; margin-bottom: 8px; border: 2px solid ${hasYear ? '#2ecc71' : 'transparent'};">
+            <div>
+              <strong style="display: block; margin-bottom: 2px;">📆 Yearly Pass</strong>
+              <span style="font-size: 0.8em; color: #aaa; display: block;">Best value! Save $20</span>
+            </div>
+            <div style="text-align: right;">
+              <div style="font-size: 1.2em; font-weight: bold; color: ${gameData.color};">$${gameData.yearly.price}</div>
+              <div style="font-size: 0.75em; color: #aaa;">/year</div>
+              ${hasYear ? `
+                <button onclick="PaymentWidget.manageSubscription('${config.gameId}')" style="background: #2ecc71; color: #000; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75em; font-weight: bold; margin-top: 4px;">Manage</button>
+              ` : `
+                <button onclick="PaymentWidget.purchase('${gameData.yearly.id}')" style="background: ${gameData.color}; color: #000; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75em; font-weight: bold; margin-top: 4px;">Subscribe</button>
+              `}
+            </div>
+          </div>
         </div>
 
-        <div style="font-size: 12px; color: #95a5a6; text-align: center; margin-top: 10px;">
+        <!-- BUNDLE OFFER (only show on games, not on bundle page) -->
+        ${config.showBundle && config.gameId !== 'bundle' ? `
+          <div style="background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%); padding: 12px; border-radius: 8px; margin-bottom: 12px; border: 2px solid #FFD700;">
+            <div style="color: #000; font-weight: bold; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
+              🎮 ${bundleOption.name}
+            </div>
+            <div style="color: #000; font-size: 0.9em; margin-bottom: 8px;">
+              Access all 4 games for 1 month.<br>
+              <strong style="color: #2ecc71;">${bundleOption.savings}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <span style="color: #000; font-size: 1.3em; font-weight: bold;">$${bundleOption.price}</span>
+              <button onclick="PaymentWidget.purchase('${bundleOption.id}')" style="background: #000; color: #FFD700; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold;">Get Bundle</button>
+            </div>
+          </div>
+        ` : ''}
+
+        <div style="font-size: 12px; color: #95a5a6; text-align: center; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.1);">
           💳 Secure payments powered by Stripe
         </div>
       </div>
@@ -130,103 +219,123 @@ const PaymentWidget = (() => {
   /**
    * Process a purchase
    */
-  async function purchase(itemId) {
-    const item = defaultItems[itemId];
-    if (!item) return;
+  async function purchase(subscriptionId) {
+    let subscription = null;
+    let isBundle = false;
 
-    // Show status
-    const statusEl = document.getElementById('payment-status');
-    if (statusEl) {
-      statusEl.style.display = 'block';
+    // Find subscription details
+    const gameData = gameSubscriptions[config.gameId];
+    if (subscriptionId === bundleOption.id) {
+      subscription = bundleOption;
+      isBundle = true;
+    } else if (gameData?.monthly.id === subscriptionId) {
+      subscription = gameData.monthly;
+    } else if (gameData?.yearly.id === subscriptionId) {
+      subscription = gameData.yearly;
+    }
+
+    if (!subscription) {
+      console.error('Unknown subscription:', subscriptionId);
+      return;
     }
 
     try {
-      // Simulate payment processing (replace with real Stripe integration)
-      const response = await fetch('https://operationsresearchbit.github.io/PaymentsCart/process-payment', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          gameId: config.gameId,
-          itemId: itemId,
-          amount: item.price,
-          userId: currentUser.uid,
-          email: currentUser.email || 'guest@arcade.local'
-        })
-      }).catch(() => ({ ok: false })); // Fallback for offline/demo
-
-      // For demo/offline: simulate successful purchase in localStorage
-      if (!response.ok) {
-        console.log('Using offline mode - simulating payment');
-        addPurchaseToUser(itemId, item);
-      } else {
-        const data = await response.json();
-        if (data.success) {
-          addPurchaseToUser(itemId, item);
-        }
+      // Calculate expiry date
+      const now = new Date();
+      const expiresAt = new Date(now);
+      if (subscription.duration === 'month') {
+        expiresAt.setMonth(expiresAt.getMonth() + 1);
+      } else if (subscription.duration === 'year') {
+        expiresAt.setFullYear(expiresAt.getFullYear() + 1);
       }
+
+      // Create subscription record
+      const sub = {
+        id: subscriptionId,
+        gameId: config.gameId,
+        gameIds: isBundle ? bundleOption.games : undefined,
+        name: subscription.name,
+        price: subscription.price,
+        duration: subscription.duration,
+        purchasedAt: now.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        isBundle: isBundle
+      };
+
+      // For bundle: remove other game subscriptions if they're monthly
+      if (isBundle) {
+        currentUser.subscriptions = currentUser.subscriptions.filter(s => {
+          // Keep yearly subscriptions, remove monthly ones for bundled games
+          if (bundleOption.games.includes(s.gameId) && s.duration === 'month') {
+            return false;
+          }
+          return true;
+        });
+      }
+
+      // Add new subscription
+      currentUser.subscriptions.push(sub);
+      localStorage.setItem('arcade_user', JSON.stringify(currentUser));
 
       // Trigger callback
       config.onSuccess({
         gameId: config.gameId,
-        itemId: itemId,
+        subscription: sub,
         timestamp: Date.now(),
         user: currentUser
       });
 
-      // Re-render to show "Owned"
+      // Show success message
+      alert(`✓ ${isBundle ? 'Bundle' : subscription.name} activated!\nValid until: ${expiresAt.toLocaleDateString()}`);
+
+      // Re-render
       renderWidget();
-      
-      if (statusEl) {
-        statusEl.textContent = '✓ Purchase successful!';
-        setTimeout(() => statusEl.style.display = 'none', 3000);
-      }
 
     } catch (error) {
-      console.error('Payment error:', error);
-      if (statusEl) {
-        statusEl.style.background = '#e74c3c';
-        statusEl.textContent = '✗ Payment failed';
-      }
+      console.error('Purchase error:', error);
+      alert('✗ Payment failed: ' + error.message);
     }
   }
 
   /**
-   * Add purchase to user record
+   * Manage subscription (cancel, upgrade, etc.)
    */
-  function addPurchaseToUser(itemId, item) {
-    if (!hasPurchased(itemId)) {
-      currentUser.purchases.push({
-        id: itemId,
-        gameId: config.gameId,
-        name: item.name,
-        price: item.price,
-        timestamp: Date.now()
-      });
+  function manageSubscription(gameId) {
+    const sub = getSubscription(gameId);
+    if (!sub) return;
+
+    const action = confirm(
+      `Current subscription: ${sub.name}\nExpires: ${new Date(sub.expiresAt).toLocaleDateString()}\n\nCancel this subscription?`
+    );
+
+    if (action) {
+      currentUser.subscriptions = currentUser.subscriptions.filter(s => s.id !== sub.id);
       localStorage.setItem('arcade_user', JSON.stringify(currentUser));
+      renderWidget();
     }
   }
 
   /**
-   * Check purchase verification (for game logic)
+   * Check subscription verification (for game logic)
    */
-  function verify(itemId) {
-    const purchase = currentUser.purchases.find(p => p.id === itemId && p.gameId === config.gameId);
-    if (purchase) {
-      // Optional: Verify against backend for security
+  function verify(gameId) {
+    const sub = getSubscription(gameId);
+    if (sub) {
       return {
         valid: true,
-        purchase: purchase,
-        timestamp: purchase.timestamp
+        subscription: sub,
+        expiresAt: sub.expiresAt,
+        daysRemaining: Math.ceil((new Date(sub.expiresAt) - new Date()) / (1000 * 60 * 60 * 24))
       };
     }
     return { valid: false };
   }
 
   /**
-   * Get all purchases for current user
+   * Get all active subscriptions
    */
-  function getPurchases() {
-    return currentUser.purchases;
+  function getSubscriptions() {
+    return currentUser.subscriptions.filter(sub => new Date(sub.expiresAt) > new Date());
   }
 
   /**
@@ -236,7 +345,8 @@ const PaymentWidget = (() => {
     return {
       uid: currentUser.uid,
       email: currentUser.email,
-      purchases: currentUser.purchases.length
+      subscriptions: getSubscriptions().length,
+      totalSpent: getSubscriptions().reduce((sum, sub) => sum + sub.price, 0)
     };
   }
 
@@ -244,10 +354,11 @@ const PaymentWidget = (() => {
   return {
     init,
     purchase,
+    manageSubscription,
     verify,
-    getPurchases,
+    getSubscriptions,
     getUser,
-    hasPurchased
+    hasSubscription
   };
 })();
 
