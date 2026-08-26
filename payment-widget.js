@@ -57,7 +57,7 @@ const PaymentWidget = (() => {
     config = {
       gameId: options.gameId,
       gameName: options.gameName || 'Game',
-      stripePublishableKey: options.stripePublishableKey || 'pk_test_placeholder',
+      stripePublishableKey: options.stripePublishableKey || 'pk_test_51U8leVCXVSFGhpL2Dtgpgw9iRkJLvsKnO9hRI5lgw21VnEpDmlaASl2zk53pe7gPzNScs1i6qTp7DsFmITx4d6T700tm8ONdWC',
       onSuccess: options.onSuccess || (() => {}),
       container: options.container || '#payment-widget-container',
       showBundle: options.showBundle !== false // Show bundle by default
